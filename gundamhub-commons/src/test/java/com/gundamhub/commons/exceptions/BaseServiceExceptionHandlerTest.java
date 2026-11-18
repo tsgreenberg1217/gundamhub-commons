@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 class BaseServiceExceptionHandlerTest {
@@ -141,6 +142,18 @@ class BaseServiceExceptionHandlerTest {
     }
 
     @Test
+    void shouldAnswerJsonWhenStreamingEndpointFailsBeforeStreamStarts() {
+        client.get().uri("/stream")
+                .header("Accept", "text/event-stream, application/json")
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatus.CONFLICT)
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(409)
+                .jsonPath("$.error.errorCode").isEqualTo("GEN-0405");
+    }
+
+    @Test
     void shouldCarryGatewayIdsInReactorContext() {
         client.get().uri("/context")
                 .header(GatewayHeaders.CORRELATION_ID, "abc-123")
@@ -220,6 +233,11 @@ class BaseServiceExceptionHandlerTest {
         @GetMapping("/server-status")
         Mono<String> serverStatus() {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
+        }
+
+        @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+        Flux<String> stream() {
+            return Flux.error(new ResponseStatusException(HttpStatus.CONFLICT, "Answer already in progress"));
         }
 
         @GetMapping("/context")

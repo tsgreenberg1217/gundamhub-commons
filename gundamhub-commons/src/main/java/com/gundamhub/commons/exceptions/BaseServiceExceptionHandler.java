@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.support.WebExchangeBindException;
@@ -149,7 +150,11 @@ public abstract class BaseServiceExceptionHandler {
         return new ErrorDetail(code.code(), message, code.userMessage(), System.currentTimeMillis());
     }
 
+    // Always JSON: an endpoint that produces text/event-stream must still answer errors raised before the
+    // stream starts with the JSON envelope, not an SSE frame (aimuro-api.md).
     private static ResponseEntity<ResponseBody<Void>> entity(int status, ErrorDetail error) {
-        return ResponseEntity.status(status).body(ResponseBody.error(status, error));
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ResponseBody.error(status, error));
     }
 }
